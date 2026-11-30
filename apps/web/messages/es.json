@@ -149,7 +149,7 @@
       "SUSPENDED": "Suspendido",
       "PAUSED": "Pausado"
     },
-    "subtitle": "Edita tus datos, cupos y precios por franja, o pausa un parqueadero.",
+    "subtitle": "Crea y edita tus parqueaderos, cupos y precios por franja, o pausa uno.",
     "edit": {
       "editInfo": "Editar datos",
       "pause": "Pausar",
@@ -179,8 +179,18 @@
       "description": "Descripción",
       "amenities": "Servicios",
       "cancel": "Cancelar",
-      "saveInfo": "Guardar datos"
-    }
+      "saveInfo": "Guardar datos",
+      "createTitle": "Nuevo parqueadero",
+      "createHint": "Quedará en verificación hasta que lo revisemos. Después agrega cupos y sube tus documentos.",
+      "create": "Crear parqueadero",
+      "city": "Ciudad",
+      "location": "Ubicación en el mapa",
+      "locationHint": "Busca la dirección y elige una sugerencia para ubicarlo en el mapa.",
+      "locationSet": "Ubicación marcada ({lat}, {lng}).",
+      "locationRequired": "Elige la ubicación en la lista de sugerencias."
+    },
+    "create": "Nuevo parqueadero",
+    "emptyHint": "Crea tu primer parqueadero; luego publica cupos por franja y sube tus documentos para que lo verifiquemos."
   },
   "comingSoon": "Disponible en una próxima fase.",
   "enums": {

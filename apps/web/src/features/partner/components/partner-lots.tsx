@@ -3,7 +3,7 @@
 import type { ParkingLot } from '@parqueavecino/contracts';
 import { Badge, Button, Card, CardTitle, EmptyState, Skeleton } from '@parqueavecino/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, Building2, Pause, Pencil, Play } from 'lucide-react';
+import { BadgeCheck, Building2, Pause, Pencil, Play, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { PageHeader } from '@/features/panel/components/panel-ui';
@@ -15,27 +15,42 @@ import {
 } from '@/lib/api/generated/partner/partner';
 import { HttpError } from '@/lib/api/http';
 import { LOT_STATUS_TONE } from '@/lib/status';
-import { LotInfoDialog } from './lot-info-dialog';
+import { LotInfoDialog, type LotDialogTarget } from './lot-info-dialog';
 import { OffersEditor } from './offers-editor';
 
-/** Pantalla 7: el aliado edita sus parqueaderos, cupos y precios por franja. */
+/** Pantalla 7: el aliado crea y edita sus parqueaderos, cupos y precios por franja. */
 export function PartnerLots() {
   const t = useTranslations('partner');
   const query = usePartnerParkingLotsList();
   const lots = query.data ?? [];
-  const [editing, setEditing] = useState<ParkingLot | null>(null);
+  const [editing, setEditing] = useState<LotDialogTarget>(null);
+  const createButton = (
+    <Button onClick={() => setEditing('new')}>
+      <Plus aria-hidden className="size-4" />
+      {t('create')}
+    </Button>
+  );
 
   return (
     <>
-      <PageHeader title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader
+        title={t('title')}
+        subtitle={t('subtitle')}
+        actions={lots.length > 0 ? createButton : undefined}
+      />
       {query.isLoading && <Skeleton className="h-64 rounded-lg" />}
       {!query.isLoading && lots.length === 0 && (
-        <EmptyState icon={<Building2 aria-hidden className="size-6" />} title={t('empty')} />
+        <EmptyState
+          icon={<Building2 aria-hidden className="size-6" />}
+          title={t('empty')}
+          description={t('emptyHint')}
+          action={createButton}
+        />
       )}
       {lots.map((lot) => (
         <LotCard key={lot.id} lot={lot} onEdit={() => setEditing(lot)} />
       ))}
-      <LotInfoDialog lot={editing} onClose={() => setEditing(null)} />
+      <LotInfoDialog target={editing} onClose={() => setEditing(null)} />
     </>
   );
 }

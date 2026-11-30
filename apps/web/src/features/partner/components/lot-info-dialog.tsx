@@ -3,30 +3,44 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AMENITIES,
-  parkingLotUpdateSchema,
+  parkingLotInputSchema,
   type ParkingLot,
-  type ParkingLotUpdate,
+  type ParkingLotInput,
 } from '@parqueavecino/contracts';
 import { Button, Dialog, Input } from '@parqueavecino/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import { MapPin } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
+import { PlaceSearch } from '@/features/search/components/place-search';
 import {
   getPartnerParkingLotsListQueryKey,
+  getPartnerSummaryQueryKey,
+  usePartnerParkingLotsCreate,
   usePartnerParkingLotsUpdate,
 } from '@/lib/api/generated/partner/partner';
 import { HttpError } from '@/lib/api/http';
 
-/** Datos del parqueadero (nombre, dirección, descripción y servicios). */
-export function LotInfoDialog({ lot, onClose }: { lot: ParkingLot | null; onClose: () => void }) {
+/** Qué abre el diálogo: un parqueadero existente, uno nuevo o nada (cerrado). */
+export type LotDialogTarget = ParkingLot | 'new' | null;
+
+/** Datos del parqueadero (nombre, dirección, ubicación, descripción y servicios). */
+export function LotInfoDialog({
+  target,
+  onClose,
+}: {
+  target: LotDialogTarget;
+  onClose: () => void;
+}) {
   const t = useTranslations('partner.edit');
+  const isNew = target === 'new';
   return (
     <Dialog
-      open={lot !== null}
+      open={target !== null}
       onClose={onClose}
-      title={t('infoTitle')}
-      description={lot?.name}
+      title={isNew ? t('createTitle') : t('infoTitle')}
+      description={isNew ? t('createHint') : target?.name}
       closeLabel={t('cancel')}
       footer={
         <>
@@ -34,37 +48,60 @@ export function LotInfoDialog({ lot, onClose }: { lot: ParkingLot | null; onClos
             {t('cancel')}
           </Button>
           <Button type="submit" form="lot-info-form">
-            {t('saveInfo')}
+            {isNew ? t('create') : t('saveInfo')}
           </Button>
         </>
       }
     >
       {/* key: el formulario arranca con los datos del parqueadero que se abrió. */}
-      {lot && <LotInfoForm key={lot.id} lot={lot} onDone={onClose} />}
+      {target !== null && (
+        <LotInfoForm key={isNew ? 'new' : target.id} lot={isNew ? null : target} onDone={onClose} />
+      )}
     </Dialog>
   );
 }
 
-function LotInfoForm({ lot, onDone }: { lot: ParkingLot; onDone: () => void }) {
+type FormInput = z.input<typeof parkingLotInputSchema>;
+
+function defaults(lot: ParkingLot | null): Partial<FormInput> {
+  if (!lot) return { name: '', address: '', city: '', amenities: [] };
+  return {
+    name: lot.name,
+    address: lot.address,
+    neighborhood: lot.neighborhood ?? undefined,
+    city: lot.city,
+    latitude: lot.latitude,
+    longitude: lot.longitude,
+    description: lot.description ?? undefined,
+    amenities: lot.amenities,
+  };
+}
+
+const optionalText = {
+  setValueAs: (value: string) => (value.trim() === '' ? undefined : value),
+};
+
+function LotInfoForm({ lot, onDone }: { lot: ParkingLot | null; onDone: () => void }) {
   const t = useTranslations('partner.edit');
   const tEnums = useTranslations('enums');
   const queryClient = useQueryClient();
+  const create = usePartnerParkingLotsCreate();
   const update = usePartnerParkingLotsUpdate();
-  const form = useForm<z.input<typeof parkingLotUpdateSchema>, unknown, ParkingLotUpdate>({
-    resolver: zodResolver(parkingLotUpdateSchema),
-    defaultValues: {
-      name: lot.name,
-      address: lot.address,
-      neighborhood: lot.neighborhood ?? undefined,
-      description: lot.description ?? undefined,
-      amenities: lot.amenities,
-    },
+  const mutation = lot ? update : create;
+  const form = useForm<FormInput, unknown, ParkingLotInput>({
+    resolver: zodResolver(parkingLotInputSchema),
+    defaultValues: defaults(lot),
   });
   const errors = form.formState.errors;
+  const latitude = form.watch('latitude');
+  const longitude = form.watch('longitude');
+  const located = typeof latitude === 'number' && typeof longitude === 'number';
 
   const submit = form.handleSubmit(async (data) => {
-    await update.mutateAsync({ id: lot.id, data });
+    if (lot) await update.mutateAsync({ id: lot.id, data });
+    else await create.mutateAsync({ data });
     void queryClient.invalidateQueries({ queryKey: getPartnerParkingLotsListQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getPartnerSummaryQueryKey() });
     onDone();
   });
 
@@ -76,24 +113,45 @@ function LotInfoForm({ lot, onDone }: { lot: ParkingLot; onDone: () => void }) {
       noValidate
     >
       <Input label={t('name')} error={errors.name?.message} {...form.register('name')} />
+      <Input label={t('address')} error={errors.address?.message} {...form.register('address')} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Input label={t('address')} error={errors.address?.message} {...form.register('address')} />
         <Input
           label={t('neighborhood')}
           error={errors.neighborhood?.message}
-          {...form.register('neighborhood', {
-            setValueAs: (value: string) => (value.trim() === '' ? undefined : value),
-          })}
+          {...form.register('neighborhood', optionalText)}
         />
+        <Input label={t('city')} error={errors.city?.message} {...form.register('city')} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <PlaceSearch
+          label={t('location')}
+          onSelect={(place) => {
+            form.setValue('latitude', place.latitude, { shouldValidate: true });
+            form.setValue('longitude', place.longitude, { shouldValidate: true });
+          }}
+        />
+        <p
+          className={
+            errors.latitude || errors.longitude
+              ? 'text-sm text-danger'
+              : 'flex items-center gap-1 text-sm text-muted'
+          }
+          role={errors.latitude || errors.longitude ? 'alert' : undefined}
+        >
+          {located && <MapPin aria-hidden className="size-4 shrink-0" />}
+          {errors.latitude || errors.longitude
+            ? t('locationRequired')
+            : located
+              ? t('locationSet', { lat: latitude.toFixed(5), lng: longitude.toFixed(5) })
+              : t('locationHint')}
+        </p>
       </div>
       <label className="flex flex-col gap-1">
         <span className="text-sm font-bold text-ink">{t('description')}</span>
         <textarea
           rows={3}
           className="rounded-md border-2 border-line bg-surface px-4 py-3 text-ink focus:border-brand focus:ring-4 focus:ring-brand/25 focus:outline-none"
-          {...form.register('description', {
-            setValueAs: (value: string) => (value.trim() === '' ? undefined : value),
-          })}
+          {...form.register('description', optionalText)}
         />
       </label>
       <fieldset className="flex flex-col gap-2">
@@ -112,9 +170,9 @@ function LotInfoForm({ lot, onDone }: { lot: ParkingLot; onDone: () => void }) {
           ))}
         </div>
       </fieldset>
-      {update.error instanceof HttpError && (
+      {mutation.error instanceof HttpError && (
         <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
-          {update.error.message}
+          {mutation.error.message}
         </p>
       )}
     </form>
