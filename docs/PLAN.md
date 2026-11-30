@@ -58,7 +58,7 @@ Objetivo: cualquier integrante clona, corre `pnpm i && pnpm dev` y tiene todo ar
   cargo con destino + `application_fee_amount`, reembolso con reversa de transferencia (ADR 0007).
   Sin cuenta activa cobra la plataforma. _Falta probarlo contra Stripe con una llave `sk_test` vigente._
 - ☑ Puerto `PaymentProvider` + adaptador Stripe; idempotencia; firmas de webhook
-- ◐ `bookings`: crear reserva, bloqueo atómico de cupo, máquina de estados y barrido de reservas sin pagar _(TTL en Redis pendiente; hoy un job en la API)_
+- ◐ `bookings`: crear reserva, bloqueo atómico de cupo, máquina de estados y barrido de reservas sin pagar _(TTL en Redis pendiente; hoy fila en BD + job de BullMQ `bookings.sweep`)_
 - ☑ Checkout en 3 pasos (Datos → Pago → Listo) con Stripe Payment Element
 - ☑ Comisión leída de `settings` y libro de movimientos (`payments`, con la cuenta de destino de cada cobro)
 - ◐ Recibo con código de ingreso, QR y descarga en PDF (impresión del navegador) ☑ · PDF generado en el servidor y envío por correo ☐
@@ -95,10 +95,15 @@ Objetivo: cualquier integrante clona, corre `pnpm i && pnpm dev` y tiene todo ar
   usuarios (crear, editar rol, suspender, borrar), pagos, estadísticas globales, editar `system_settings`
 - ☑ Jobs BullMQ (puerto `JobScheduler`; Redis como contenedor de la tarea en AWS): barrido de reservas,
   aviso "tu mensualidad termina en N días" y documentos que vencen en N días (`system_settings`)
+- ☐ Verificar la Fase 4 en AWS tras el despliegue (subir un PDF como aliado demo, aprobarlo como admin) y
+  revisar las pantallas nuevas en 375 px y 1280 px (`/aliados`, `/aliados/documentos`, `/admin/documentos`)
 
 **Entregable:** los dos lados del marketplace operan.
 
 ## Fase 5 — Tiempo real y alertas (semana 8) · Atributos A2, A3
+
+Hoy los cupos libres son correctos en la BD (se descuentan de forma atómica al reservar y vuelven al
+vencer, cancelar o reembolsar), pero el mapa y la ficha solo muestran el valor nuevo al recargar.
 
 - ☐ Gateway Socket.IO + Redis adapter; eventos `availability.changed` por zona
 - ☐ Mapa y detalle se actualizan sin recargar ("Actualizado hace 1 min")
